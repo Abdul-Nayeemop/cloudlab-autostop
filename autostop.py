@@ -4,6 +4,7 @@ import boto3
 REGION = os.environ.get("AWS_REGION", "ap-southeast-2")
 TAG_KEY = "AutoStop"
 DRY_RUN = os.environ.get("DRY_RUN", "true").lower() == "true"
+SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
 
 rds = boto3.client("rds", region_name=REGION)
 sns = boto3.client("sns", region_name=REGION)
@@ -35,13 +36,12 @@ def lambda_handler(event, context):
 
             if DRY_RUN:
                 print(f"DRY RUN: would stop {name}")
-                SNS_TOPIC_ARN = os.environ.get("SNS_TOPIC_ARN", "")
             else:
                 rds.stop_db_instance(DBInstanceIdentifier=name)
                 print(f"Stopping {name}")
             stopped.append(name)
 
-        result = {"dry_run": DRY_RUN, "stopped": stopped, "skipped": skipped}
+    result = {"dry_run": DRY_RUN, "stopped": stopped, "skipped": skipped}
     print(result)
 
     if stopped and SNS_TOPIC_ARN:
@@ -52,6 +52,7 @@ def lambda_handler(event, context):
             Message=f"{prefix}: {', '.join(stopped)}\n\nSkipped: {', '.join(skipped) or 'none'}",
         )
         print("Alert sent")
+
     return result
 
 
